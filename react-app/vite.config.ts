@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // Go サーバーの接続先。Docker では compose が go-server に向け、ローカル実行では localhost を使う。
-const apiTarget = process.env.VITE_API_TARGET ?? 'http://localhost:1323'
+const apiTarget = process.env.VITE_API_TARGET ?? 'http://localhost:1434'
 
 // /login と /signup は「ページ(GET)」と「API(POST)」で同じ URL を使っている。
 // ブラウザのページ遷移(GET + text/html)は React に任せ、それ以外だけを Go へ流す。
