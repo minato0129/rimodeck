@@ -1,0 +1,23 @@
+# 改行の扱いを決める。
+# Windows で編集すると CRLF になることがあるが、Linux のコンテナや GitHub Actions で
+# シェルスクリプトを動かすと、CRLF は「\r」が付いたコマンドとして扱われ、
+# 「: not found」のような分かりにくいエラーになる。
+# そのため、シェルスクリプトと設定ファイルは、常に LF に揃える。
+
+# 既定: テキストは、リポジトリの中では LF で保存する
+* text=auto
+
+# Linux 上で実行・読み込まれるもの(作業コピーでも LF を強制する)
+*.sh            text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+*.env           text eol=lf
+*.env.example   text eol=lf
+dockerfile      text eol=lf
+Dockerfile      text eol=lf
+*.conf          text eol=lf
+*.template      text eol=lf
+
+# Windows 用のバッチファイルは CRLF
+*.cmd           text eol=crlf
+*.bat           text eol=crlf
