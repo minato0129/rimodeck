@@ -91,7 +91,7 @@ go run .
 docker compose up --build
 ```
 
-<http://localhost:3000/> が画面(React)、<http://localhost:1323/> が API を提供する Go サーバーです。画面は 3000 番ポートで開いてください。
+<http://localhost:3000/> が画面(React)、<http://localhost:1434/> が API を提供する Go サーバーです。画面は 3000 番ポートで開いてください。
 
 ローカルで動かす場合(Node.js 22 以上):
 
@@ -101,7 +101,7 @@ npm install
 npm run dev
 ```
 
-Go サーバーは `http://localhost:1323` にある前提です。別の場所にある場合は `VITE_API_TARGET` で指定します。
+Go サーバーは `http://localhost:1434` にある前提です。別の場所にある場合は `VITE_API_TARGET` で指定します。
 
 ### 本番での配信(nginx)
 
@@ -191,7 +191,7 @@ PC の LAN の IP アドレスは、macOS は `ipconfig getifaddr en0`、Linux �
 
 ログインすると、サーバーがアクセストークン(JWT、12時間有効)を `HttpOnly` の Cookie(`token`)に入れます。以降の API(`/pdfs` `/upload` `/delete-pdf` `/note` `/assets/*`)は、この Cookie の署名・有効期限・発行済みかを確かめて本人確認します。期限が切れる(401)と、ログイン画面に戻ります。ログアウトすると、Cookie を消すだけでなく、サーバー側のトークンも失効させます(控えておいたトークンも使えなくなります)。期限切れのトークンは、ログインのたびに DB から削除されます。トークンの署名には `SECRET_KEY` を使います(上の「環境変数」を参照)。
 
-Go サーバー(<http://localhost:1323/>)が提供するのは次のものです。画面は配信しません。
+Go サーバー(<http://localhost:1434/>)が提供するのは次のものです。画面は配信しません。
 
 | パス | 内容 |
 | --- | --- |
@@ -215,7 +215,7 @@ Go サーバー(<http://localhost:1323/>)が提供するのは次のものです
 | `SECRET_KEY` | 必須(32文字以上)。ログインのアクセストークン(JWT)の署名鍵 |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `database/config/postgres.env`。Postgres コンテナが、最初にデータベースを作るときに使う(`DB_URL` と同じ値にそろえる) |
 | `VITE_API_TARGET` | `react-app/config/react.env`。開発用の Vite サーバーが API を中継する先 |
-| `GO_URL` | 現在のエントリポイント(`web_main`)では使われません。待ち受けは `0.0.0.0:1323` に固定されています |
+| `GO_URL` | 現在のエントリポイント(`web_main`)では使われません。待ち受けは `0.0.0.0:1434` に固定されています |
 
 ## ブランチ
 

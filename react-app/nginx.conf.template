@@ -18,9 +18,12 @@ server {
     # PDF のアップロードを受けられるようにする(既定の 1MB では足りない)
     client_max_body_size 100m;
 
-    # go-server が起動する前でも nginx を起動できるよう、名前は都度 Docker の DNS で引く
-    resolver 127.0.0.11 valid=10s;
-    set $api http://go-server:1323;
+    # go-server が起動する前でも nginx を起動できるよう、名前は都度 DNS で引く。
+    # 参照先の DNS は環境で違う(Docker Compose は 127.0.0.11、Kubernetes はクラスタの DNS)ため、
+    # nginx 公式イメージが /etc/resolv.conf から用意する NGINX_LOCAL_RESOLVERS を使う
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    # 中継先。環境変数 API_UPSTREAM で差し替えられる(既定は dockerfile の ENV を参照)
+    set $api ${API_UPSTREAM};
 
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -31,7 +34,24 @@ server {
     proxy_set_header Connection $connection_upgrade;
 
     # --- Go サーバーへ中継するもの ---
-    location ~ ^/(logout|upload|pdfs|delete-pdf|note|share|share/stop|questions|question/answered|question/delete|remote-layout)$ {
+    location ~ ^/(logout|upload|pdfs|delete-pdf|note|share|share/stop|questions|question/answered|question/delete|remote-layout|videos|video/delete)$ {
+        proxy_pass $api;
+    }
+
+    # 動画のアップロード。大きいので、上限を上げ、nginx のディスクに溜めずにそのまま Go へ流す
+    # (go-server の maxVideoSize = 500MB とそろえる。multipart の枠の分、少し余裕を持たせる)
+    location = /video {
+        client_max_body_size 520m;
+        proxy_request_buffering off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+        proxy_pass $api;
+    }
+
+    # ページに紐付けた動画の配信(発表者)と、聞き手への配信(ログイン不要)。
+    # Range リクエスト(シーク・iOS Safari の再生に必要)をそのまま Go に渡し、動画を nginx に溜めずに流す
+    location ~ ^/(video/[0-9]+|shared/[^/]+/video/[0-9]+)$ {
+        proxy_buffering off;
         proxy_pass $api;
     }
 
