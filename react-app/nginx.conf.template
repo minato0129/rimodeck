@@ -18,9 +18,12 @@ server {
     # PDF のアップロードを受けられるようにする(既定の 1MB では足りない)
     client_max_body_size 100m;
 
-    # go-server が起動する前でも nginx を起動できるよう、名前は都度 Docker の DNS で引く
-    resolver 127.0.0.11 valid=10s;
-    set $api http://go-server:1434;
+    # go-server が起動する前でも nginx を起動できるよう、名前は都度 DNS で引く。
+    # 参照先の DNS は環境で違う(Docker Compose は 127.0.0.11、Kubernetes はクラスタの DNS)ため、
+    # nginx 公式イメージが /etc/resolv.conf から用意する NGINX_LOCAL_RESOLVERS を使う
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    # 中継先。環境変数 API_UPSTREAM で差し替えられる(既定は dockerfile の ENV を参照)
+    set $api ${API_UPSTREAM};
 
     proxy_http_version 1.1;
     proxy_set_header Host $host;

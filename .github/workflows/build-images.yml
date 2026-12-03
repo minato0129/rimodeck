@@ -1,0 +1,67 @@
+# コミットするたびに、本番用のイメージ(アプリの実行ファイルを固めたもの)を作り、
+# GitHub のレジストリ ghcr.io に置く。
+#
+# できるイメージ:
+#   ghcr.io/minato0129/rimodeck/go-server:<コミットのID>   … API・WebSocket・PDF・動画
+#   ghcr.io/minato0129/rimodeck/web:<コミットのID>         … React の画面 + nginx
+#
+# タグ(:のうしろ)にはコミットの ID を使う。launchs は同じタグだと「変わっていない」と
+# 判断して更新しないため、毎回ちがうタグにする必要がある。
+#
+# 注意: このイメージは、取得する人を制限していない(public)。
+#       秘密(パスワード・鍵・.env)は .dockerignore で除外してあり、イメージには入らない。
+
+name: build-images
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: go-server
+            context: ./go-server
+            dockerfile: ./go-server/dockerfile
+          - name: web
+            context: ./react-app
+            dockerfile: ./react-app/dockerfile
+
+    steps:
+      - name: ソースを取得する
+        uses: actions/checkout@v4
+
+      - name: ビルドの準備(buildx)
+        uses: docker/setup-buildx-action@v3
+
+      - name: ghcr.io にログインする
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: イメージを作って push する
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          target: production
+          push: true
+          provenance: false
+          tags: ghcr.io/${{ github.repository }}/${{ matrix.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: できたイメージの名前を表示する
+        run: echo "ghcr.io/${{ github.repository }}/${{ matrix.name }}:${{ github.sha }}"
