@@ -1,7 +1,28 @@
-FROM golang:1.25.3-bookworm as Develop
+FROM golang:1.25.3-bookworm AS develop
 
 WORKDIR /app/src
 
-RUN apt update  \
-    && apt install -y wget curl git \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends wget curl git \
+    && rm -rf /var/lib/apt/lists/*
 
+# 依存モジュールを先に取得しておく(src は実行時にボリュームで上書きされる)
+COPY src/go.mod src/go.sum ./
+RUN go mod download
+
+CMD ["sleep", "infinity"]
+
+# ビルド用の環境を作成
+FROM golang:1.25.3-bookworm AS build
+
+WORKDIR /go/src/app
+COPY ./src .
+
+RUN go mod download
+RUN CGO_ENABLED=0 go build -o /go/bin/app
+
+# 本番用のイメージを作成
+FROM gcr.io/distroless/static-debian13 as production
+WORKDIR /
+COPY --from=build /go/bin/app /
+CMD ["/app"]
