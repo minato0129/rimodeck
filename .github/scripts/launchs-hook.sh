@@ -12,10 +12,31 @@
 
 set -eu
 
+# Secrets に値を貼り付けるとき、末尾に改行や空白が混ざることがある。
+# 混ざったままだと curl が URL を正しく読めず、「Port number was not a decimal number」
+# のような分かりにくい失敗になるため、先に取り除く。
+# (URL・トークン・タグは、いずれも空白を含まない値)
+trim_spaces() {
+    printf '%s' "$1" | tr -d '[:space:]'
+}
+
+LAUNCHS_URL="$(trim_spaces "${LAUNCHS_URL-}")"
+LAUNCHS_TOKEN="$(trim_spaces "${LAUNCHS_TOKEN-}")"
+TAG="$(trim_spaces "${TAG-}")"
+
 : "${LAUNCHS_URL:?LAUNCHS_URL が設定されていません(GitHub の Secrets に登録してください)}"
 : "${LAUNCHS_TOKEN:?LAUNCHS_TOKEN が設定されていません(GitHub の Secrets に登録してください)}"
 : "${TAG:?TAG が設定されていません}"
 NAME="${NAME:-deploy}"
+
+# URL の形も、ここで確かめる(間違いに早く気づけるようにする)
+case "$LAUNCHS_URL" in
+    http://* | https://*) ;;
+    *)
+        echo "LAUNCHS_URL が http:// または https:// で始まっていません。GitHub の Secrets を確認してください。"
+        exit 1
+        ;;
+esac
 
 # 末尾の / を取り除いてから、webhook のパスを足す
 url="${LAUNCHS_URL%/}/hooks/deploy"
