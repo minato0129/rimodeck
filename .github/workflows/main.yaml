@@ -1,6 +1,7 @@
-# main に push されたとき、本番用 Docker イメージ(go-server と web(nginx))をビルドして GHCR に公開する。
+# main に push されたとき、本番用 Docker イメージ(go-server と web(nginx))をビルドして GHCR に公開し、
+# 続けて launchs で公開中のアプリを、そのイメージに差し替える(自動デプロイ)。
 # Go のビルドと React のビルドは、それぞれ Dockerfile の中(build ステージ)で行われる。
-# 手動でも実行できる(Actions タブの "Run workflow")。
+# 手動でも実行できる(Actions タブの "Run workflow")。ブランチを選べるので、main 以外も出せる。
 name: main
 
 on:
@@ -43,7 +44,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # イメージ名: ghcr.io/<owner>/<repo>/<go-server|web>、タグ: latest と、コミットの短い ID
+      # イメージ名: ghcr.io/<owner>/<repo>/<go-server|web>
+      # タグ: latest / コミットの短い ID / コミットの ID(全体)
+      # 最後のものは、下の deploy ジョブが launchs に指定するタグ。
+      # launchs は同じタグだと「変わっていない」と判断するので、毎回ちがう値が必要。
       - id: meta
         uses: docker/metadata-action@v5
         with:
@@ -51,6 +55,7 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,format=short
+            type=raw,value=${{ github.sha }}
 
       - uses: docker/build-push-action@v6
         with:
@@ -63,3 +68,43 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # launchs で公開中のアプリ(https://rimodeck-run.launchs.org)を、
+  # いまビルドしたイメージに差し替える。
+  #
+  # 事前に必要な設定(GitHub の Settings → Secrets and variables → Actions):
+  #   LAUNCHS_URL               launchs の URL
+  #   LAUNCHS_TOKEN_GO_SERVER   go-server の deploy の webhook トークン
+  #   LAUNCHS_TOKEN_WEB         web の deploy の webhook トークン
+  #
+  # webhook トークンは launchs の画面で deploy ごとに発行する
+  # (deploy の「概要」→「自動デプロイ(webhook)」→「トークンを発行」)。
+  # 権限は「イメージの更新だけ」で、ほかの操作はできない。
+  deploy:
+    name: launchs の公開中アプリを更新する
+    needs: images
+    # main のときだけ差し替える。手動実行(Run workflow)で他のブランチを選んだ場合は、
+    # イメージのビルドだけを行い、公開中のアプリには触れない。
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # 先に API を新しくしてから、画面を新しくする
+      # (新しい画面が、古い API を呼ぶ時間をなくすため)
+      - name: go-server を差し替える
+        env:
+          LAUNCHS_URL: ${{ secrets.LAUNCHS_URL }}
+          LAUNCHS_TOKEN: ${{ secrets.LAUNCHS_TOKEN_GO_SERVER }}
+          TAG: ${{ github.sha }}
+          NAME: go-server
+        run: sh .github/scripts/launchs-hook.sh
+
+      - name: web を差し替える
+        env:
+          LAUNCHS_URL: ${{ secrets.LAUNCHS_URL }}
+          LAUNCHS_TOKEN: ${{ secrets.LAUNCHS_TOKEN_WEB }}
+          TAG: ${{ github.sha }}
+          NAME: web
+        run: sh .github/scripts/launchs-hook.sh
