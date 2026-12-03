@@ -1,0 +1,66 @@
+# コミットと Pull Request のたびに、壊れていないかを自動で確かめる。
+# ここが赤(✗)になったら、そのまま dev や main に入れないようにする。
+
+name: test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# 同じブランチで続けて push したときは、古い実行を打ち切る(待ち時間の節約)
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-server:
+    name: go-server(Go のテスト)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-server/src
+
+    steps:
+      - name: ソースを取得する
+        uses: actions/checkout@v4
+
+      - name: Go を用意する
+        uses: actions/setup-go@v5
+        with:
+          # go.mod に書かれている版を使う(版の指定を 1 か所にまとめる)
+          go-version-file: go-server/src/go.mod
+          cache-dependency-path: go-server/src/go.sum
+
+      - name: 怪しい書き方を調べる(go vet)
+        run: go vet ./...
+
+      - name: テストを実行する(-race = 同時実行の不具合も調べる)
+        run: go test ./... -race
+
+  react-app:
+    name: react-app(型チェック・lint・ビルド)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react-app
+
+    steps:
+      - name: ソースを取得する
+        uses: actions/checkout@v4
+
+      - name: Node.js を用意する
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: react-app/package-lock.json
+
+      - name: 依存を入れる
+        run: npm ci
+
+      - name: lint(oxlint)
+        run: npm run lint
+
+      - name: 型チェックとビルド(tsc -b && vite build)
+        run: npm run build

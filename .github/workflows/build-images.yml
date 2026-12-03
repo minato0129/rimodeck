@@ -65,3 +65,41 @@ jobs:
 
       - name: できたイメージの名前を表示する
         run: echo "ghcr.io/${{ github.repository }}/${{ matrix.name }}:${{ github.sha }}"
+
+  # main に入ったときだけ、公開中のアプリ(https://rimodeck-run.launchs.org)を
+  # 新しいイメージに差し替える。dev や作業中のブランチでは差し替えない。
+  #
+  # 事前に必要な設定(GitHub の Settings → Secrets and variables → Actions):
+  #   LAUNCHS_URL               launchs の URL
+  #   LAUNCHS_TOKEN_GO_SERVER   go-server の deploy の webhook トークン
+  #   LAUNCHS_TOKEN_WEB         web の deploy の webhook トークン
+  #
+  # webhook トークンは、launchs の画面で deploy ごとに発行する
+  # (deploy の「概要」→「自動デプロイ(webhook)」→「トークンを発行」)。
+  deploy:
+    name: launchs の公開中アプリを更新する
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: ソースを取得する
+        uses: actions/checkout@v4
+
+      # 先に API を新しくしてから、画面を新しくする
+      # (新しい画面が、古い API を呼ぶ時間をなくすため)
+      - name: go-server を差し替える
+        env:
+          LAUNCHS_URL: ${{ secrets.LAUNCHS_URL }}
+          LAUNCHS_TOKEN: ${{ secrets.LAUNCHS_TOKEN_GO_SERVER }}
+          TAG: ${{ github.sha }}
+          NAME: go-server
+        run: sh .github/scripts/launchs-hook.sh
+
+      - name: web を差し替える
+        env:
+          LAUNCHS_URL: ${{ secrets.LAUNCHS_URL }}
+          LAUNCHS_TOKEN: ${{ secrets.LAUNCHS_TOKEN_WEB }}
+          TAG: ${{ github.sha }}
+          NAME: web
+        run: sh .github/scripts/launchs-hook.sh
