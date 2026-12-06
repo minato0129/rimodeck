@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Question } from './questions'
+import { onWake, retryDelay } from './reconnect'
 import { wsUrl } from './ws'
 
 // Viewer が Remote(スマホ)などに知らせる現在の状態(Go 側はこの JSON を文字列のまま中継する)
 export type ViewerStatus = { page_index: number; pdf_path: string }
 
 // QR コードのポップアップに出す接続の状態
-export type SocketStatus = 'issuing' | 'issued' | 'closed' | 'error'
+export type SocketStatus = 'issuing' | 'issued' | 'reconnecting' | 'closed' | 'error'
 
 type Api = { sendStatus: (status: ViewerStatus) => void }
 
@@ -46,64 +47,92 @@ export function useViewerSocket(existingId: string | null, handlers: Handlers, e
 
   useEffect(() => {
     if (!enabled) return
-    const ws = new WebSocket(wsUrl(existingId ? `/ws?id=${encodeURIComponent(existingId)}` : '/ws'))
-    wsRef.current = ws
     let id = existingId
     let everOpened = false
+    let attempt = 0
+    let timer = 0
+    let stopped = false
 
-    ws.onopen = () => {
-      everOpened = true
-      if (id) setStatus('issued')
-    }
+    // 切れても、同じ ID(?id=)でつなぎ直す。サーバーは ID を覚えていなくても、同じ ID で受け付ける
+    function connect() {
+      const ws = new WebSocket(wsUrl(id ? `/ws?id=${encodeURIComponent(id)}` : '/ws'))
+      wsRef.current = ws
 
-    ws.onmessage = (evt) => {
-      const text = String(evt.data)
-
-      // 1. 接続直後にサーバーが送る Viewer ID
-      if (id === null && !text.startsWith('{"type":')) {
-        id = text
-        setViewerId(text)
-        setStatus('issued')
-        return
+      ws.onopen = () => {
+        everOpened = true
+        attempt = 0
+        if (id) setStatus('issued')
       }
 
-      // 2. JSON のメッセージ
-      let message: ServerMessage
-      try {
-        message = JSON.parse(text)
-      } catch (e) {
-        console.error('Received unexpected message or error:', e, text)
-        return
-      }
+      ws.onmessage = (evt) => {
+        const text = String(evt.data)
 
-      if (message.type === 'remote_control' && message.status === 200) {
-        handlersRef.current.onRemoteCommand(message.data ?? '', { sendStatus })
-      } else if (message.type === 'viewer_status' && message.status === 200) {
-        try {
-          handlersRef.current.onPeerStatus(JSON.parse(message.data ?? '{}'))
-        } catch (e) {
-          console.error('Failed to parse viewer_status data:', e)
+        // 1. 接続直後にサーバーが送る Viewer ID
+        if (id === null && !text.startsWith('{"type":')) {
+          id = text
+          setViewerId(text)
+          setStatus('issued')
+          return
         }
-      } else if (message.type === 'audience_count' && message.status === 200) {
-        handlersRef.current.onAudienceCount?.(Number(message.data) || 0)
-      } else if (message.type === 'question_new' && message.status === 200) {
+
+        // 2. JSON のメッセージ
+        let message: ServerMessage
         try {
-          handlersRef.current.onQuestion?.(JSON.parse(message.data ?? '{}'))
+          message = JSON.parse(text)
         } catch (e) {
-          console.error('Failed to parse question_new data:', e)
+          console.error('Received unexpected message or error:', e, text)
+          return
         }
-      } else if (message.type === 'error') {
-        console.error('WebSocket Error:', message.data)
+
+        if (message.type === 'remote_control' && message.status === 200) {
+          handlersRef.current.onRemoteCommand(message.data ?? '', { sendStatus })
+        } else if (message.type === 'viewer_status' && message.status === 200) {
+          try {
+            handlersRef.current.onPeerStatus(JSON.parse(message.data ?? '{}'))
+          } catch (e) {
+            console.error('Failed to parse viewer_status data:', e)
+          }
+        } else if (message.type === 'audience_count' && message.status === 200) {
+          handlersRef.current.onAudienceCount?.(Number(message.data) || 0)
+        } else if (message.type === 'question_new' && message.status === 200) {
+          try {
+            handlersRef.current.onQuestion?.(JSON.parse(message.data ?? '{}'))
+          } catch (e) {
+            console.error('Failed to parse question_new data:', e)
+          }
+        } else if (message.type === 'error') {
+          console.error('WebSocket Error:', message.data)
+        }
+      }
+
+      // 繋がる前のエラーは、続く close で上書きせずエラー表示のままにする(つなぎ直しは続ける)
+      ws.onerror = () => setStatus('error')
+      ws.onclose = () => {
+        if (stopped || wsRef.current !== ws) return
+        setStatus((s) => (s === 'error' && !everOpened ? 'error' : 'reconnecting'))
+        timer = window.setTimeout(connect, retryDelay(attempt++))
       }
     }
+    connect()
 
-    ws.onerror = () => setStatus('error')
-    // 繋がる前のエラーは、続く close で上書きせずエラー表示のままにする
-    ws.onclose = () => setStatus((s) => (s === 'error' && !everOpened ? 'error' : 'closed'))
+    // 画面が戻ったとき、接続が切れたままなら、待たずにすぐつなぎ直す
+    const stopWake = onWake(() => {
+      const ws = wsRef.current
+      if (stopped || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) return
+      window.clearTimeout(timer)
+      attempt = 0
+      connect()
+    })
 
     return () => {
-      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null
-      ws.close()
+      stopped = true
+      window.clearTimeout(timer)
+      stopWake()
+      const ws = wsRef.current
+      if (ws) {
+        ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null
+        ws.close()
+      }
       wsRef.current = null
     }
   }, [existingId, sendStatus, enabled])

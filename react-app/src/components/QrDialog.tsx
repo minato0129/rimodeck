@@ -6,6 +6,7 @@ import type { SocketStatus } from '../lib/viewer'
 const STATUS: Record<SocketStatus, { text: string; box: string; dot: string }> = {
   issuing: { text: '接続IDを発行中...', box: 'bg-yellow-500/20 text-yellow-700', dot: 'bg-yellow-500' },
   issued: { text: '接続IDが発行されました', box: 'bg-green-500/20 text-green-700', dot: 'bg-green-500' },
+  reconnecting: { text: '切断されました。再接続しています...', box: 'bg-yellow-500/20 text-yellow-700', dot: 'bg-yellow-500' },
   closed: { text: '切断されました', box: 'bg-red-500/20 text-red-700', dot: 'bg-red-500' },
   error: { text: 'エラーが発生しました', box: 'bg-red-500/20 text-red-700', dot: 'bg-red-500' },
 }
