@@ -61,6 +61,10 @@ func hello(c echo.Context) error {
 		return err
 	}
 
+	// 一定間隔で ping を送り、pong が来ない(閉じる合図の届かなかった)接続は切る
+	stopKeepAlive := keepAlive(ws)
+	defer stopKeepAlive()
+
 	// クエリパラメータからViewer IDを取得、なければ新規生成
 	uid := c.QueryParam("id")
 	isNew := false

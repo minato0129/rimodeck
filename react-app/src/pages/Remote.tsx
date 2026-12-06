@@ -25,6 +25,7 @@ const STATUS: Record<ConnectionState, { text: string; box: string; dot: string }
   },
   connecting: { text: '接続中...', box: 'bg-yellow-500/20 text-yellow-700', dot: 'bg-yellow-500' },
   connected: { text: '接続済み', box: 'bg-green-500/20 text-green-700', dot: 'bg-green-500' },
+  reconnecting: { text: '切断されました。再接続しています...', box: 'bg-yellow-500/20 text-yellow-700', dot: 'bg-yellow-500' },
   closed: { text: 'サーバーから切断されました', box: 'bg-red-500/20 text-red-700', dot: 'bg-red-500' },
   error: { text: '接続エラーが発生しました', box: 'bg-red-500/20 text-red-700', dot: 'bg-red-500' },
 }

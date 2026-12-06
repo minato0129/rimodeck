@@ -262,6 +262,8 @@ func watchWsHandler(c echo.Context) error {
 	if err != nil {
 		return err
 	}
+	stopKeepAlive := keepAlive(ws)
+	defer stopKeepAlive()
 
 	token := c.QueryParam("token")
 	shareMu.Lock()
