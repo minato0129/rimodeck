@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { onWake } from './reconnect'
 import { wsUrl } from './ws'
 
 // 聞き手の接続状態
@@ -54,8 +55,22 @@ export function useWatchSocket(token: string) {
     }
     connect()
 
+    // 画面が戻ったとき、切れたままなら待たずにつなぎ直す。つながって見えても、寝ていた間に止まっていることがあるので、数秒以上隠れていたならつなぎ直す
+    const stopWake = onWake((hiddenMs) => {
+      if (stopped || (ws && ws.readyState === WebSocket.CONNECTING)) return
+      if (ws && ws.readyState === WebSocket.OPEN && hiddenMs < 5000) return
+      window.clearTimeout(timer)
+      if (ws) {
+        ws.onopen = ws.onmessage = ws.onclose = null
+        ws.close()
+      }
+      setStatus('reconnecting')
+      connect()
+    })
+
     return () => {
       stopped = true
+      stopWake()
       window.clearTimeout(timer)
       if (ws) {
         ws.onopen = ws.onmessage = ws.onclose = null
