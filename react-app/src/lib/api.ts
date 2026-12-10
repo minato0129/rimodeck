@@ -29,9 +29,11 @@ export async function fetchPdfs(): Promise<string[]> {
   return list ?? []
 }
 
-export async function uploadPdf(file: File): Promise<void> {
+// 同じ名前のファイルがあると、overwrite が false なら 409 (ApiError) になる
+export async function uploadPdf(file: File, overwrite = false): Promise<void> {
   const formData = new FormData()
   formData.append('pdf_file', file) // サーバー側のフィールド名と一致させる
+  if (overwrite) formData.append('overwrite', 'true')
   const response = await apiFetch('/upload', { method: 'POST', body: formData })
   if (!response.ok) throw new ApiError(response.status, await response.text())
 }

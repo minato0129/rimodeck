@@ -98,7 +98,18 @@ function Dashboard({ username }: { username: string }) {
     if (!file) return
     setUploading(true)
     try {
-      await uploadPdf(file)
+      try {
+        await uploadPdf(file)
+      } catch (error) {
+        // 同じ名前のファイルがある。上書きしてよいか確かめる
+        if (!(error instanceof ApiError && error.status === 409)) throw error
+        const ok = confirm(
+          `「${file.name}」はすでにあります。上書きしますか？\n` +
+            '上書きすると、前のファイルに付けたメモ・質問・動画は削除されます。',
+        )
+        if (!ok) return
+        await uploadPdf(file, true)
+      }
       void reload()
     } catch (error) {
       console.error('Upload failed:', error)
