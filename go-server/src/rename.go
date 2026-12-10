@@ -32,8 +32,9 @@ func normalizePdfName(input string) (string, error) {
 	if name == "." || name == ".." {
 		return "", errors.New("このファイル名は使えません。")
 	}
-	if strings.ContainsAny(name, `/\:*?"<>|`) {
-		return "", errors.New(`ファイル名に次の文字は使えません: / \ : * ? " < > |`)
+	// # と % は、画面が PDF を読み込む URL の中で特別な意味を持ち、ファイルを開けなくなるため使わせない
+	if strings.ContainsAny(name, `/\:*?"<>|#%`) {
+		return "", errors.New(`ファイル名に次の文字は使えません: / \ : * ? " < > | # %`)
 	}
 	for _, r := range name {
 		if unicode.IsControl(r) {

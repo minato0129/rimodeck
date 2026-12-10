@@ -20,6 +20,8 @@ func TestNormalizePdfName(t *testing.T) {
 		{`a\b`, "", false},
 		{"a:b", "", false},
 		{"a\nb", "", false},
+		{"資料#2", "", false},
+		{"100%", "", false},
 	}
 	for _, c := range cases {
 		got, err := normalizePdfName(c.in)
