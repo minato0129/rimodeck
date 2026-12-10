@@ -105,7 +105,7 @@ Go サーバーは `http://localhost:1434` にある前提です。別の場所�
 
 ### 本番での配信(nginx)
 
-本番は、ビルドした React を nginx で配信します。`/login`・`/signup` の POST と `/logout` `/upload` `/pdfs` `/delete-pdf` `/note` `/assets/` `/ws` は nginx が Go サーバーに中継するので、画面と API が同じオリジンになり、Cookie や CORS の設定は要りません(振り分けは `react-app/nginx.conf`)。
+本番は、ビルドした React を nginx で配信します。`/login`・`/signup` の POST と `/logout` `/upload` `/pdfs` `/delete-pdf` `/rename-pdf` `/note` `/assets/` `/ws` は nginx が Go サーバーに中継するので、画面と API が同じオリジンになり、Cookie や CORS の設定は要りません(振り分けは `react-app/nginx.conf`)。
 
 ```bash
 ./scripts/setup-env.sh   # 初回のみ(config/*.env を作り、SECRET_KEY を自動で作る)
@@ -122,7 +122,7 @@ docker compose -f docker-compose.production.yaml up -d --build
 
 開発サーバー(`vite.config.ts`)が、Go の API と WebSocket を中継します。画面側は `/pdfs` や `/ws` のように、同じオリジンのパスで呼べます(Cookie も同じオリジンで扱えます)。
 
-- 中継するパス: `/login` `/signup` `/logout` `/upload` `/pdfs` `/delete-pdf` `/note` `/assets` `/ws`
+- 中継するパス: `/login` `/signup` `/logout` `/upload` `/pdfs` `/delete-pdf` `/rename-pdf` `/note` `/assets` `/ws`
 - `/login` と `/signup` はページ(GET)とAPI(POST)で同じ URL を使っているため、ブラウザのページ遷移だけは React が受けます。
 - ビルド成果物は `/static/` 以下に出ます。Go が PDF を `/assets/*` で配信していて、衝突を避けるためです。
 - 本番は React を別サーバーで配信する想定です。配信方法と、その場合の API の接続先(CORS・Cookie の扱いを含む)は未定です。
@@ -195,14 +195,14 @@ QR コードには、PC でその画面を開いているアドレス(例: `http
 
 PC の LAN の IP アドレスは、macOS は `ipconfig getifaddr en0`、Linux は `hostname -I`、Windows は `ipconfig` で調べられます。つながらないときは、PC のファイアウォールで 3000 番ポートが許可されているか確認してください。
 
-ログインすると、サーバーがアクセストークン(JWT、12時間有効)を `HttpOnly` の Cookie(`token`)に入れます。以降の API(`/pdfs` `/upload` `/delete-pdf` `/note` `/assets/*`)は、この Cookie の署名・有効期限・発行済みかを確かめて本人確認します。期限が切れる(401)と、ログイン画面に戻ります。ログアウトすると、Cookie を消すだけでなく、サーバー側のトークンも失効させます(控えておいたトークンも使えなくなります)。期限切れのトークンは、ログインのたびに DB から削除されます。トークンの署名には `SECRET_KEY` を使います(上の「環境変数」を参照)。
+ログインすると、サーバーがアクセストークン(JWT、12時間有効)を `HttpOnly` の Cookie(`token`)に入れます。以降の API(`/pdfs` `/upload` `/delete-pdf` `/rename-pdf` `/note` `/assets/*`)は、この Cookie の署名・有効期限・発行済みかを確かめて本人確認します。期限が切れる(401)と、ログイン画面に戻ります。ログアウトすると、Cookie を消すだけでなく、サーバー側のトークンも失効させます(控えておいたトークンも使えなくなります)。期限切れのトークンは、ログインのたびに DB から削除されます。トークンの署名には `SECRET_KEY` を使います(上の「環境変数」を参照)。
 
 Go サーバー(<http://localhost:1434/>)が提供するのは次のものです。画面は配信しません。
 
 | パス | 内容 |
 | --- | --- |
 | `POST /login`, `POST /signup`, `POST /logout` | 認証 |
-| `GET /pdfs`, `POST /upload`, `POST /delete-pdf` | PDF の一覧・アップロード・削除 |
+| `GET /pdfs`, `POST /upload`, `POST /delete-pdf`, `POST /rename-pdf` | PDF の一覧・アップロード・削除・名前の変更 |
 | `GET /note`, `POST /note` | スライドメモ |
 | `GET /assets/*` | ログイン中のユーザーの PDF |
 | `/ws` | WebSocket(PCとスマホの通信) |

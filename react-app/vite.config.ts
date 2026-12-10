@@ -36,6 +36,7 @@ export default defineConfig({
       '/upload': api,
       '/pdfs': api,
       '/delete-pdf': api,
+      '/rename-pdf': api,
       '/note': api,
       '/assets': api,
       '/shared': api,
