@@ -424,6 +424,9 @@ func web_main() {
 	//PDF削除のエンドポイントを追加
     e.POST("/delete-pdf", deletePdfHandler)
 
+	//PDFの名前を変えるエンドポイント
+	e.POST("/rename-pdf", renamePdfHandler)
+
 	// ページに紐付ける動画 (アップロード・一覧・削除・配信)
 	e.POST("/video", uploadVideoHandler)
 	e.GET("/videos", listVideosHandler)

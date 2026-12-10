@@ -10,6 +10,7 @@ type Props = {
   menuOpen: boolean
   onToggleMenu: () => void
   onOpen: () => void
+  onRename: () => void
   onDelete: () => void
 }
 
@@ -21,12 +22,26 @@ function placeholderWeeks(name: string): number {
   return (h % 4) + 1
 }
 
-function DeleteMenu({ onDelete, className }: { onDelete: () => void; className: string }) {
+type MenuProps = { onRename: () => void; onDelete: () => void; className: string }
+
+function CardMenu({ onRename, onDelete, className }: MenuProps) {
   return (
     <div
       role="menu"
       className={`absolute mt-2 w-48 bg-white rounded-md shadow-lg py-1 ring-1 ring-black/5 z-10 ${className}`}
     >
+      <button
+        type="button"
+        role="menuitem"
+        onClick={(e) => {
+          e.stopPropagation()
+          onRename()
+        }}
+        className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+      >
+        <Icon name="edit" className="text-sm mr-2 align-middle text-gray-500" />
+        <span className="align-middle">名前を変更</span>
+      </button>
       <button
         type="button"
         role="menuitem"
@@ -43,7 +58,7 @@ function DeleteMenu({ onDelete, className }: { onDelete: () => void; className: 
   )
 }
 
-export default function PdfCard({ pdfUrl, mode, menuOpen, onToggleMenu, onOpen, onDelete }: Props) {
+export default function PdfCard({ pdfUrl, mode, menuOpen, onToggleMenu, onOpen, onRename, onDelete }: Props) {
   const fileName = fileNameOf(pdfUrl)
   const title = fileName.replace(/\.pdf$/i, '')
   const weeks = placeholderWeeks(fileName)
@@ -77,7 +92,7 @@ export default function PdfCard({ pdfUrl, mode, menuOpen, onToggleMenu, onOpen, 
         <div className="p-4">
           <div data-card-menu className="absolute top-2 right-2">
             {trigger('p-1 bg-white/70 hover:bg-white')}
-            {menuOpen && <DeleteMenu onDelete={onDelete} className="right-0" />}
+            {menuOpen && <CardMenu onRename={onRename} onDelete={onDelete} className="right-0" />}
           </div>
           <p className="text-sm font-medium text-text-dark truncate">{title}</p>
           <p className="text-xs text-gray-500 mt-0.5">{weeks}週間前</p>
@@ -101,7 +116,7 @@ export default function PdfCard({ pdfUrl, mode, menuOpen, onToggleMenu, onOpen, 
       </div>
       <div data-card-menu>
         {trigger('p-2 hover:bg-gray-100')}
-        {menuOpen && <DeleteMenu onDelete={onDelete} className="right-2" />}
+        {menuOpen && <CardMenu onRename={onRename} onDelete={onDelete} className="right-2" />}
       </div>
     </div>
   )
