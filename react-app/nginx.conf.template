@@ -34,7 +34,7 @@ server {
     proxy_set_header Connection $connection_upgrade;
 
     # --- Go サーバーへ中継するもの ---
-    location ~ ^/(logout|upload|pdfs|delete-pdf|note|share|share/stop|questions|question/answered|question/delete|remote-layout|videos|video/delete)$ {
+    location ~ ^/(logout|upload|pdfs|delete-pdf|rename-pdf|note|share|share/stop|questions|question/answered|question/delete|remote-layout|videos|video/delete)$ {
         proxy_pass $api;
     }
 

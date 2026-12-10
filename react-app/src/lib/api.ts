@@ -29,9 +29,11 @@ export async function fetchPdfs(): Promise<string[]> {
   return list ?? []
 }
 
-export async function uploadPdf(file: File): Promise<void> {
+// 同じ名前のファイルがあると、overwrite が false なら 409 (ApiError) になる
+export async function uploadPdf(file: File, overwrite = false): Promise<void> {
   const formData = new FormData()
   formData.append('pdf_file', file) // サーバー側のフィールド名と一致させる
+  if (overwrite) formData.append('overwrite', 'true')
   const response = await apiFetch('/upload', { method: 'POST', body: formData })
   if (!response.ok) throw new ApiError(response.status, await response.text())
 }
@@ -45,10 +47,29 @@ export async function deletePdf(pdfPath: string): Promise<void> {
   if (!response.ok) throw new ApiError(response.status, await response.text())
 }
 
+// PDF の名前を変える。変更後の URL(例: "/assets/new.pdf")を返す
+export async function renamePdf(pdfPath: string, newName: string): Promise<string> {
+  const response = await apiFetch('/rename-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pdf_path: pdfPath, new_name: newName }),
+  })
+  if (!response.ok) throw new ApiError(response.status, await response.text())
+  const data: { pdf_path: string } = await response.json()
+  return data.pdf_path
+}
+
 export async function logoutRequest(): Promise<void> {
   await fetch('/logout', { method: 'POST' })
 }
 
 export function fileNameOf(pdfUrl: string): string {
   return pdfUrl.split('/').pop() ?? pdfUrl
+}
+
+// PDF 本体を読み込むための URL。一覧の URL(例: "/assets/資料#2.pdf")はファイル名がそのまま入っているので、
+// # や % などが URL の記号として扱われないよう、ファイル名の部分を変換する(例: "/assets/%E8%B3%87%E6%96%99%232.pdf")。
+// 一覧の URL はメモなどの保存先の名前にも使っているので、そちらは変えず、読み込むときだけこれを使う。
+export function pdfFileUrl(pdfUrl: string): string {
+  return `/assets/${encodeURIComponent(fileNameOf(pdfUrl))}`
 }

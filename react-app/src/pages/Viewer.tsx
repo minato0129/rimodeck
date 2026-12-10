@@ -11,7 +11,7 @@ import QuestionBoard from '../components/QuestionBoard'
 import QuestionPanel from '../components/QuestionPanel'
 import ShareDialog from '../components/ShareDialog'
 import VideoDialog from '../components/VideoDialog'
-import { fileNameOf } from '../lib/api'
+import { fileNameOf, pdfFileUrl } from '../lib/api'
 import { requestFullscreen, useFullscreenChange } from '../lib/fullscreen'
 import { useNote } from '../lib/notes'
 import { isSharing, startShare, stopShare } from '../lib/share'
@@ -222,7 +222,7 @@ function Presentation({ username, pdfUrl, existingId, presenter }: PresentationP
   // PDF を読み込む
   useEffect(() => {
     let cancelled = false
-    const task = openPdf(pdfUrl)
+    const task = openPdf(pdfFileUrl(pdfUrl))
     task.promise
       .then((d) => {
         if (cancelled) return // 破棄は cleanup の task.destroy() が行う

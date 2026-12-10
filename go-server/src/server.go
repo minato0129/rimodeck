@@ -236,8 +236,12 @@ func getUserSlidepass(c echo.Context) (string, error) {
 
 // アップロード処理を行うハンドラ
 func handleUpload(c echo.Context) error {
-	slideFolder, err := getUserSlidepass(c)
+	user, err := controllers.Authenticate(c)
 	if err != nil {
+		return c.String(http.StatusUnauthorized, "Unauthorized")
+	}
+	slideFolder := user.Slidepass
+	if slideFolder == "" {
 		return c.String(http.StatusUnauthorized, "Unauthorized")
 	}
 
@@ -269,9 +273,14 @@ func handleUpload(c echo.Context) error {
     // 5. 保存先のパスを決定し、ファイルを保存する
     // 保存先のフォルダがassets/Slidepass/{UUID}であることを確認
     dstPath := filepath.Join("assets", "Slidepass", slideFolder, file.Filename)
-    
-    // 同名ファイルが存在する場合の上書き防止やリネーム処理は省略します
-    
+
+    // 同じ名前のファイルがあるときは、上書きしてよいと言われた(overwrite=true)ときだけ上書きする
+    _, statErr := os.Stat(dstPath)
+    exists := statErr == nil
+    if exists && c.FormValue("overwrite") != "true" {
+        return c.String(http.StatusConflict, "同じ名前のファイルがすでにあります。")
+    }
+
     dst, err := os.Create(dstPath)
     if err != nil {
         return c.String(http.StatusInternalServerError, fmt.Sprintf("ファイル作成エラー: %v", err))
@@ -281,6 +290,11 @@ func handleUpload(c echo.Context) error {
     // 6. データをコピー
     if _, err = io.Copy(dst, src); err != nil {
         return c.String(http.StatusInternalServerError, fmt.Sprintf("データコピーエラー: %v", err))
+    }
+
+    // 上書きしたときは中身が別のファイルなので、前のファイルに付いた質問・動画・メモを消す
+    if exists {
+        deletePdfRefs(user.UserID, slideFolder, file.Filename)
     }
 
     // 成功レスポンス
@@ -358,16 +372,31 @@ func deletePdfHandler(c echo.Context) error {
         return c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("ファイルの削除に失敗しました: %v", err)})
     }
 
-    // この PDF への質問も消す(失敗しても、ファイルは削除済みなので続行)
-    if err := repositories.DeleteQuestionsByPdf(user.UserID, fileName); err != nil {
-        log.Printf("Failed to delete questions for %s: %v", fileName, err)
-    }
-
-    // この PDF に紐付けた動画も消す(失敗しても、ファイルは削除済みなので続行)
-    deleteVideosOfPdf(user.UserID, slideFolder, fileName)
+    // この PDF に付いた質問・動画・メモも消す(失敗しても、ファイルは削除済みなので続行)
+    deletePdfRefs(user.UserID, slideFolder, fileName)
 
     log.Printf("Successfully deleted file: %s", fullPath)
     return c.JSON(http.StatusOK, map[string]string{"message": "ファイルは正常に削除されました。"})
+}
+
+// deletePdfRefs は、PDF に付いた質問・動画・メモを消す。
+// PDF を削除したときと、同じ名前で上書きしたとき(中身が別のファイルになる)に使う。
+// 失敗してもログに残すだけにする(ファイルの削除・上書きはすでに終わっているため)。
+func deletePdfRefs(userID, folder, pdfName string) {
+	if err := repositories.DeleteQuestionsByPdf(userID, pdfName); err != nil {
+		log.Printf("Failed to delete questions for %s: %v", pdfName, err)
+	}
+	deleteVideosOfPdf(userID, folder, pdfName)
+	if err := repositories.DeleteNotesByPdf(userID, pdfName); err != nil {
+		log.Printf("Failed to delete notes for %s: %v", pdfName, err)
+	}
+}
+
+// setNoCache は、ブラウザに「使う前に毎回サーバーに確かめる」よう指示する。
+// 同じ名前で上書きした PDF を、ブラウザが古いまま表示しないようにするため。
+// 中身が変わっていなければ 304 (本文なし) が返るので、通信量はほとんど増えない。
+func setNoCache(c echo.Context) {
+	c.Response().Header().Set("Cache-Control", "no-cache")
 }
 
 func Dbconn() {
@@ -412,6 +441,7 @@ func web_main() {
 			return c.String(status, msg)
 		}
 		// ユーザー専用フォルダ内のファイルを取得
+		setNoCache(c)
 		return c.File(fullPath)
 	})
 	
@@ -423,6 +453,9 @@ func web_main() {
 
 	//PDF削除のエンドポイントを追加
     e.POST("/delete-pdf", deletePdfHandler)
+
+	//PDFの名前を変えるエンドポイント
+	e.POST("/rename-pdf", renamePdfHandler)
 
 	// ページに紐付ける動画 (アップロード・一覧・削除・配信)
 	e.POST("/video", uploadVideoHandler)

@@ -227,6 +227,7 @@ func sharedPdfHandler(c echo.Context) error {
 	if s == nil {
 		return c.String(http.StatusNotFound, "Not Found")
 	}
+	setNoCache(c)
 	return c.File(full)
 }
 
