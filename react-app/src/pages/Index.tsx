@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { Navigate, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import PdfCard, { type ViewMode } from '../components/PdfCard'
-import { ApiError, deletePdf, fetchPdfs, fileNameOf, uploadPdf } from '../lib/api'
+import { ApiError, deletePdf, fetchPdfs, fileNameOf, renamePdf, uploadPdf } from '../lib/api'
 import { getUsername } from '../lib/session'
 import { useLogout } from '../lib/useLogout'
 
@@ -110,6 +110,26 @@ function Dashboard({ username }: { username: string }) {
     } finally {
       setUploading(false)
       input.value = '' // 同じファイルをもう一度選べるようにする
+    }
+  }
+
+  async function handleRename(pdfUrl: string) {
+    setOpenMenu(null)
+    const current = fileNameOf(pdfUrl).replace(/\.pdf$/i, '')
+    const input = prompt('新しいファイル名を入力してください', current)
+    if (input === null) return // キャンセル
+    const newName = input.trim()
+    if (newName === '' || newName === current) return
+    try {
+      await renamePdf(pdfUrl, newName)
+      void reload()
+    } catch (error) {
+      console.error('Rename failed:', error)
+      alert(
+        error instanceof ApiError
+          ? `名前の変更に失敗しました: ${error.message}`
+          : 'ネットワークエラーにより名前を変更できませんでした。',
+      )
     }
   }
 
@@ -261,6 +281,7 @@ function Dashboard({ username }: { username: string }) {
                   menuOpen={openMenu === pdfUrl}
                   onToggleMenu={() => setOpenMenu((cur) => (cur === pdfUrl ? null : pdfUrl))}
                   onOpen={() => navigate(`/viewer?pdf=${encodeURIComponent(pdfUrl)}`)}
+                  onRename={() => handleRename(pdfUrl)}
                   onDelete={() => handleDelete(pdfUrl)}
                 />
               ))}

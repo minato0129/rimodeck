@@ -45,6 +45,18 @@ export async function deletePdf(pdfPath: string): Promise<void> {
   if (!response.ok) throw new ApiError(response.status, await response.text())
 }
 
+// PDF の名前を変える。変更後の URL(例: "/assets/new.pdf")を返す
+export async function renamePdf(pdfPath: string, newName: string): Promise<string> {
+  const response = await apiFetch('/rename-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pdf_path: pdfPath, new_name: newName }),
+  })
+  if (!response.ok) throw new ApiError(response.status, await response.text())
+  const data: { pdf_path: string } = await response.json()
+  return data.pdf_path
+}
+
 export async function logoutRequest(): Promise<void> {
   await fetch('/logout', { method: 'POST' })
 }
