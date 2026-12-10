@@ -64,3 +64,10 @@ export async function logoutRequest(): Promise<void> {
 export function fileNameOf(pdfUrl: string): string {
   return pdfUrl.split('/').pop() ?? pdfUrl
 }
+
+// PDF 本体を読み込むための URL。一覧の URL(例: "/assets/資料#2.pdf")はファイル名がそのまま入っているので、
+// # や % などが URL の記号として扱われないよう、ファイル名の部分を変換する(例: "/assets/%E8%B3%87%E6%96%99%232.pdf")。
+// 一覧の URL はメモなどの保存先の名前にも使っているので、そちらは変えず、読み込むときだけこれを使う。
+export function pdfFileUrl(pdfUrl: string): string {
+  return `/assets/${encodeURIComponent(fileNameOf(pdfUrl))}`
+}
